@@ -6,9 +6,10 @@
 - 剩余比例按 `100 - usedPercent` 计算，限制在 0–100%。缺失数据展示为 `—`。
 - 主数字显示 Codex 主额度中剩余比例最低的周期；同一周期的重置倒计时显示在第二行。一天及以上显示 `2d3h`，不足一天显示 `2h15m`，不足一小时显示 `0h45m`。缺失或已到期的倒计时显示 `—`。
 - 菜单栏两行文字以 10 pt 居中对齐，百分比使用粗体，倒计时使用常规字重。
+- 菜单栏左侧为 Codex（C），右侧为 Grok Build（G）。点击任一位置展开同一个面板，Codex 在上，Grok Build 在下。
 - 菜单栏圆环与主数字共用剩余额度：从顶部顺时针绘制，100% 为满环，0% 为空环；严格低于 20% 时显示红色，未知额度为空的中性环。
-- 圆环为 16 × 16 pt 矢量图，正常状态使用系统模板图适应菜单栏外观；只有比例变化时才重新生成。
-- 自动刷新频率只取决于供电状态，展开或收起菜单不改变频率，也不延后已安排的更新；仍可点击“刷新”立即更新。
+- 圆环占 16 × 16 pt，两组圆环和文字合成为一张 2× 位图，通过原生菜单栏按钮显示。内容变化时才替换图像，正常额度使用系统模板着色。
+- 打开面板时，如果上次查询已过 1 分钟，尝试立即更新。手动刷新仍可立即发起查询，受连续请求冷却和系统状态限制。
 - 断网保留最近成功数据，在百分比后显示提示点，详情中明确提示旧数据。
 - 重置时间已过时，详情和菜单栏提示显示“等待额度更新”，保留上次收到的百分比。
 
@@ -60,8 +61,10 @@
 
 安装支持 Swift 6 的 Xcode Command Line Tools。项目没有第三方 Swift 包依赖。
 
+Grok Build 额度来自支持 `grok usage --json` 的官方 CLI。App 在标准用户或系统路径查找该命令，由 CLI 使用现有登录。两项用量独立刷新，共用系统的睡眠、供电和网络状态。Grok CLI 缺失或查询失败时，对应卡片显示状态提示。可运行 `./script/check_live.sh --grok` 同时验证两项额度读取。
+
 ```sh
-./script/check.sh                  # 71 项模型 + 10 项圆环渲染 + 41 项运行检查，无需完整 Xcode
+./script/check.sh                  # 模型、圆环渲染和运行检查，无需完整 Xcode
 ./script/build_and_run.sh          # 构建并运行
 ./script/build_and_run.sh --build-only
 ./script/package.sh                # 以 Release 构建，在 dist/ 生成 app、ZIP 和 SHA-256
@@ -91,6 +94,7 @@ App 改动合入 `main` 后，Actions 在 Apple Silicon runner 上从合并提�
 - `Services/CodexConnection.swift`：串行管理只读 Codex app-server 连接。
 - `Stores/UsageStore.swift`：刷新、错误和数据时效状态。
 - `Services/RefreshScheduler.swift`：单次定时器的创建、时间容差和取消。
+- `Services/StatusItemArtwork.swift`：合成菜单栏位图，图像随可见内容变化更新。
 - `Models/`：额度模型与展示规则。
 - `Models/UsageState.swift`：一次发布的界面状态和去重后的菜单栏数据。
 - `Views/`：主布局，以及额度、重置卡和其他额度三个独立视图。

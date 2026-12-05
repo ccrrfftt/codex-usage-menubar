@@ -50,6 +50,33 @@ struct StatusRingChecks {
                       "low quota \(value) remains visibly red in \(appearance.rawValue)")
             }
         }
+        func entry(_ value: Double, tooltip: String = "") -> StatusItemArtwork.Entry {
+            StatusItemArtwork.Entry(StatusItemState(title: "\(Int(value))%", countdown: "3d11h", countdownUpdateAt: nil,
+                                                    ring: QuotaRingState(remaining: value), tooltip: tooltip,
+                                                    accessibilityLabel: "", accessibilityValue: ""))
+        }
+        let artwork = StatusItemArtwork(codex: entry(81), grok: entry(96))
+        let image = artwork.render(appearance: NSAppearance(named: .aqua)!)!
+        let bitmap = image.representations.first as! NSBitmapImageRep
+        check(image.isTemplate && image.size.height == 22 && bitmap.pixelsHigh == 44,
+              "the combined status item is a cached Retina bitmap with native tinting")
+        check((11...21).contains { x in (17...27).contains { y in bitmap.colorAt(x: x, y: y)!.alphaComponent > 0.3 } },
+              "the menu bar image contains a letter inside the left ring")
+        check(artwork == StatusItemArtwork(codex: entry(81, tooltip: "Updated"), grok: entry(96)),
+              "tooltip changes do not invalidate the menu bar artwork")
+        let lowArtwork = StatusItemArtwork(codex: entry(10), grok: entry(96))
+        let lowImage = lowArtwork.render(appearance: NSAppearance(named: .darkAqua)!)!
+        let lowBitmap = lowImage.representations.first as! NSBitmapImageRep
+        let lowColor = lowBitmap.colorAt(x: 16, y: 9)!.usingColorSpace(.deviceRGB)!
+        check(!lowImage.isTemplate && lowColor.alphaComponent > 0.1 && lowColor.redComponent > lowColor.greenComponent * 1.5,
+              "a low-quota ring retains red when drawn next to a normal ring")
+        let markHasContrast = (11...21).contains { x in
+            (17...27).contains { y in
+                guard let pixel = lowBitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { return false }
+                return pixel.alphaComponent > 0.3 && pixel.greenComponent > 0.5
+            }
+        }
+        check(markHasContrast, "the center letter remains legible against a dark menu bar")
         print("\(checked) ring rendering checks passed.")
     }
 }

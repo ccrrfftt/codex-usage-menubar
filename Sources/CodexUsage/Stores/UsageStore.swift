@@ -35,10 +35,15 @@ final class UsageStore: ObservableObject {
 
     func toggleLanguage() {
         guard !stopped else { return }
+        setLanguage(state.language.other)
+        preferences?.set(state.language.rawValue, forKey: AppLanguage.preferenceKey)
+    }
+
+    func setLanguage(_ language: AppLanguage) {
+        guard !stopped, state.language != language else { return }
         var next = state
-        next.language = state.language.other
+        next.language = language
         next.now = .now
-        preferences?.set(next.language.rawValue, forKey: AppLanguage.preferenceKey)
         state = next
     }
 
@@ -46,7 +51,7 @@ final class UsageStore: ObservableObject {
         guard !stopped else { return }
         updateDisplayTime()
         // Opening never postpones the timer or bypasses the normal failure backoff.
-        if let interval = EnergyPolicy.refreshInterval(state: state.energy, failures: failures),
+        if let interval = EnergyPolicy.foregroundRefreshInterval(state: state.energy, failures: failures),
            lastCompletion.map({ uptime() - $0 >= interval }) ?? true {
             refresh()
         }

@@ -45,8 +45,10 @@ struct QuotaChecks {
         let ac = EnergyState()
         var battery = ac; battery.onBattery = true
         let cadence: (EnergyState) -> TimeInterval? = { EnergyPolicy.refreshInterval(state: $0) }
-        check(cadence(ac) == 60, "AC queries every minute independently of the panel")
-        check(cadence(battery) == 300, "battery queries every five minutes independently of the panel")
+        check(cadence(ac) == 60, "AC queries every minute in the background")
+        check(cadence(battery) == 300, "battery queries every five minutes in the background")
+        check(EnergyPolicy.foregroundRefreshInterval(state: ac) == 60 &&
+              EnergyPolicy.foregroundRefreshInterval(state: battery) == 60, "opening can refresh after one minute on either power source")
         check(EnergyPolicy.refreshInterval(state: ac, failures: 1) == 120, "AC query failure doubles retry delay")
         check(EnergyPolicy.refreshInterval(state: battery, failures: 1) == 600, "battery query failure doubles retry delay")
         var asleep = ac; asleep.systemSleeping = true
@@ -89,7 +91,7 @@ struct QuotaChecks {
         check(AppLanguage.english.cardCount(1) == "1 card" && AppLanguage.english.cardCount(3) == "3 cards", "English reset-card counts have correct singular and plural")
         let englishError = UsageState(lastError: .timedOut, language: .english)
         check(englishError.errorMessage == "Usage request timed out. Check your connection.", "stored error type can render in English without another request")
-        check(englishError.statusItem.accessibilityLabel == "Codex remaining quota" && englishError.energyDescription == "On AC power: updates every minute.", "menu-bar accessibility and power help follow the language")
+        check(englishError.statusItem.accessibilityLabel == "Codex remaining quota" && englishError.energyDescription.contains("every minute"), "menu-bar accessibility and power help follow the language")
         check(QuotaRingState(remaining: 100).fraction == 1 && QuotaRingState(remaining: 0).fraction == 0, "full and exhausted quota map to full and empty rings")
         check(QuotaRingState(remaining: 19.9).isLow && !QuotaRingState(remaining: 20).isLow, "warning starts strictly below twenty percent")
         check(QuotaRingState(remaining: 0).isLow, "empty quota retains the red warning")
@@ -141,6 +143,23 @@ struct QuotaChecks {
         check(UsageState(snapshot: spendingLimit).restrictionMessage == AppLanguage.chinese.text(.limitReached), "existing spending-limit warning remains supported")
         let reachedLimit = try decode(#"{"ordinaryUsageAllowed":true,"rateLimits":{"rateLimitReachedType":"rate_limit_reached"}}"#)
         check(UsageState(snapshot: reachedLimit).restrictionMessage == AppLanguage.chinese.text(.limitReached), "bucket limit warning is not erased by an unrelated permission flag")
+        let grok = try JSONDecoder().decode(GrokUsageResponse.self,
+            from: Data(#"{"status":"ok","plan":"example","period":"weekly","usedPercent":12.5,"resetsAt":"2030-01-08T00:00:00.125Z"}"#.utf8)).snapshot()
+        check(grok.main?.headline?.remaining == 87.5 && grok.main?.headline?.period(in: .english) == "Weekly quota",
+              "Grok uses the reported plan percentage and period")
+        check(grok.main?.headline?.resetsAt == 1_894_060_800.125 && grok.resetCardCount == nil,
+              "Grok uses the reported reset timestamp without inheriting Codex reset cards")
+        let grokMonthly = try JSONDecoder().decode(GrokUsageResponse.self,
+            from: Data(#"{"status":"ok","period":"monthly","usedPercent":100}"#.utf8)).snapshot()
+        check(grokMonthly.main?.headline?.remaining == 0 && grokMonthly.main?.headline?.period() == "每月额度"
+              && grokMonthly.main?.headline?.resetDate == nil, "Grok distinguishes exhaustion from missing reset time")
+        let grokMissing = try JSONDecoder().decode(GrokUsageResponse.self, from: Data(#"{"status":"ok","usedPercent":null}"#.utf8))
+        do {
+            _ = try grokMissing.snapshot()
+            check(false, "Grok rejects missing usage")
+        } catch QuotaError.grokUnavailableQuota {
+            check(true, "Grok rejects missing usage")
+        }
         print("\(checked) checks passed.")
     }
 }

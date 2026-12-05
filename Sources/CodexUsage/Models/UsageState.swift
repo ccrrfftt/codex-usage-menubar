@@ -42,13 +42,16 @@ struct UsageState {
         return language.updatedLabel(updatedAt, stale: stale)
     }
     var statusItem: StatusItemState {
+        statusItem(label: language.text(.statusItemLabel))
+    }
+
+    func statusItem(label: String) -> StatusItemState {
         let headline = snapshot?.main?.headline
         let remaining = headline?.remaining
         let percent = quotaPercent(remaining, language: language)
         let resetDate = headline?.resetDate
         let countdown = compactResetCountdown(resetDate, now: now)
         let reset = "\(language.text(.nextReset)) · \(resetCountdown(resetDate, now: now, language: language))"
-        let label = language.text(.statusItemLabel)
         let restriction = restrictionMessage.map { "\n" + $0 } ?? ""
         return StatusItemState(
             title: percent + (remaining != nil && stale ? " ·" : ""),

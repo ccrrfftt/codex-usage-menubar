@@ -20,5 +20,11 @@ struct LiveCompatibilityCheck {
         print("PASS: production CLI discovery and live quota decoding")
         print("Reset-card balance provided: \(snapshot.resetCardCount != nil)")
         print("Included-usage permission provided: \(snapshot.ordinaryUsageAllowed != nil)")
+        if CommandLine.arguments.contains("--grok") {
+            let grok = try await GrokConnection().read()
+            guard let quota = grok.main?.headline, quota.remaining != nil else { throw QuotaError.malformed }
+            print("PASS: production Grok CLI discovery and live quota decoding")
+            print("Grok reset time provided: \(quota.resetDate != nil)")
+        }
     }
 }

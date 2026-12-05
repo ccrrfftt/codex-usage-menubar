@@ -1,9 +1,21 @@
 import Foundation
 
+enum QuotaPeriod: String, Decodable, Sendable {
+    case weekly, monthly
+}
+
 struct QuotaWindow: Decodable, Sendable, Equatable {
     let usedPercent: Double?
     let windowDurationMins: Double?
     let resetsAt: Double?
+    let periodKind: QuotaPeriod?
+
+    init(usedPercent: Double?, windowDurationMins: Double?, resetsAt: Double?, periodKind: QuotaPeriod? = nil) {
+        self.usedPercent = usedPercent
+        self.windowDurationMins = windowDurationMins
+        self.resetsAt = resetsAt
+        self.periodKind = periodKind
+    }
 
     var remaining: Double? {
         guard let usedPercent, usedPercent.isFinite else { return nil }
@@ -11,6 +23,11 @@ struct QuotaWindow: Decodable, Sendable, Equatable {
     }
 
     func period(in language: AppLanguage = .chinese) -> String {
+        switch periodKind {
+        case .weekly: return language.text(.weeklyQuota)
+        case .monthly: return language.text(.monthlyQuota)
+        case nil: break
+        }
         guard let minutes = windowDurationMins, minutes.isFinite,
               minutes > 0, minutes < Double(Int.max) else { return language.text(.periodUnavailable) }
         if minutes.truncatingRemainder(dividingBy: 1440) == 0 { return language.period(Int(minutes / 1440), unit: .day) }
@@ -72,6 +89,14 @@ struct QuotaSnapshot: Decodable, Sendable {
     let resetCardCount: Int?
     let resetCards: [ResetCard]?
     let ordinaryUsageAllowed: Bool?
+
+    init(main: QuotaBucket) {
+        self.main = main
+        otherBuckets = []
+        resetCardCount = nil
+        resetCards = nil
+        ordinaryUsageAllowed = nil
+    }
 
     private enum CodingKeys: String, CodingKey {
         case rateLimits, rateLimitsByLimitId, rateLimitResetCredits, ordinaryUsageAllowed

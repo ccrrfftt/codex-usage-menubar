@@ -6,6 +6,16 @@ let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
 let mode = (try? String(contentsOf: root.appendingPathComponent("mode"), encoding: .utf8)) ?? "normal"
 if mode == "stubborn" { signal(SIGTERM, SIG_IGN) }
 try String(getpid()).write(to: root.appendingPathComponent("pid"), atomically: true, encoding: .utf8)
+if CommandLine.arguments.dropFirst().first == "usage" {
+    let arguments = Array(CommandLine.arguments.dropFirst())
+    guard arguments.count == 4, Array(arguments.prefix(3)) == ["usage", "--json", "--leader-socket"] else { exit(2) }
+    let socket = URL(fileURLWithPath: arguments[3])
+    guard socket.lastPathComponent == "usage.sock",
+          socket.deletingLastPathComponent().resolvingSymlinksInPath().path == root.resolvingSymlinksInPath().path else { exit(2) }
+    if mode == "error" { exit(1) }
+    print(#"{"status":"ok","period":"weekly","usedPercent":25,"resetsAt":"2030-01-08T00:00:00Z"}"#)
+    exit(0)
+}
 var requests = ""
 while let line = readLine() {
     guard let object = try JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
