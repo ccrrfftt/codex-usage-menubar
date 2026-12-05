@@ -13,8 +13,15 @@ struct EnergyState: Equatable, Sendable {
 
 enum EnergyPolicy {
     static func refreshInterval(state: EnergyState, failures: Int = 0) -> TimeInterval? {
+        retryInterval(state: state, base: state.onBattery ? 300 : 60, failures: failures)
+    }
+
+    static func foregroundRefreshInterval(state: EnergyState, failures: Int = 0) -> TimeInterval? {
+        retryInterval(state: state, base: 60, failures: failures)
+    }
+
+    private static func retryInterval(state: EnergyState, base: TimeInterval, failures: Int) -> TimeInterval? {
         guard state.allowsRefresh else { return nil }
-        let base: Double = state.onBattery ? 300 : 60
         return min(1800, base * pow(2, Double(min(max(failures, 0), 5))))
     }
 

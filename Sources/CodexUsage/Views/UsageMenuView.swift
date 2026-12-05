@@ -2,29 +2,63 @@ import SwiftUI
 import AppKit
 
 struct UsageMenuView: View {
-    @ObservedObject var store: UsageStore
+    @ObservedObject var codexStore: UsageStore
+    @ObservedObject var grokStore: UsageStore
 
     var body: some View {
-        let state = store.state
-        let language = state.language
-        let main = state.snapshot?.main
+        let codex = codexStore.state
+        let grok = grokStore.state
+        let language = codex.language
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 5) {
-                Text(language.text(.title)).font(.system(size: 13, weight: .semibold))
+            card(title: language.text(.title), state: codex, language: language, showsCodexDetails: true)
+            card(title: "Grok Build", state: grok, language: language)
+            HStack(spacing: 6) {
+                Button {
+                    codexStore.refresh()
+                    grokStore.refresh()
+                } label: {
+                    Label(language.text(.refresh), systemImage: "arrow.clockwise")
+                }
+                .disabled(codex.isRefreshing && grok.isRefreshing)
                 Spacer()
-                Button(language.toggleTitle, action: store.toggleLanguage)
-                    .font(.system(size: 10, weight: .medium))
-                    .buttonStyle(.bordered).controlSize(.mini)
-                    .help(language.toggleHint)
-                    .accessibilityLabel(language.toggleHint)
+                Button(language.text(.quit)) { NSApplication.shared.terminate(nil) }
+                    .font(.caption2).buttonStyle(.plain)
+                    .keyboardShortcut("q", modifiers: .command)
+            }.controlSize(.small)
+        }
+        .padding(10)
+        .frame(width: 288, alignment: .topLeading)
+        .fixedSize(horizontal: false, vertical: true)
+        .transaction { transaction in
+            transaction.animation = nil
+            transaction.disablesAnimations = true
+        }
+    }
+
+    private func card(title: String, state: UsageState, language: AppLanguage,
+                      showsCodexDetails: Bool = false) -> some View {
+        let main = state.snapshot?.main
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 5) {
+                Text(title).font(.system(size: 13, weight: .semibold))
+                Spacer()
+                if showsCodexDetails {
+                    Button(language.toggleTitle, action: codexStore.toggleLanguage)
+                        .font(.system(size: 10, weight: .medium))
+                        .buttonStyle(.bordered).controlSize(.mini)
+                        .help(language.toggleHint)
+                        .accessibilityLabel(language.toggleHint)
+                }
                 Circle().fill(state.stale ? Color.orange : Color.green).frame(width: 5, height: 5)
                     .accessibilityHidden(true)
-                Text(main?.planType?.uppercased() ?? language.text(.connecting))
-                    .font(.caption2).foregroundStyle(.secondary)
+                let plan = main?.planType?.uppercased() ?? (state.isRefreshing ? language.text(.connecting) : "—")
+                Text(plan).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             }
             QuotaSummaryView(main: main, now: state.now, language: language)
-            ResetCardsView(count: state.snapshot?.resetCardCount, cards: state.snapshot?.resetCards,
-                           now: state.now, language: language)
+            if showsCodexDetails {
+                ResetCardsView(count: state.snapshot?.resetCardCount, cards: state.snapshot?.resetCards,
+                               now: state.now, language: language)
+            }
             if let error = state.errorMessage {
                 Text(error).font(.caption2).foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
@@ -36,26 +70,10 @@ struct UsageMenuView: View {
             if let others = state.snapshot?.otherBuckets, !others.isEmpty {
                 OtherQuotasView(buckets: others, language: language)
             }
-            Divider()
-            HStack(spacing: 6) {
-                Button(action: store.refresh) {
-                    Label(language.text(.refresh), systemImage: "arrow.clockwise")
-                }.disabled(state.isRefreshing)
-                Spacer(minLength: 4)
-                Text(state.updateLabel).font(.caption2).foregroundStyle(.secondary)
-                    .help(state.energyDescription)
-                Spacer(minLength: 4)
-                Button(language.text(.quit)) { NSApplication.shared.terminate(nil) }
-                    .font(.caption2).buttonStyle(.plain)
-                    .keyboardShortcut("q", modifiers: .command)
-            }.controlSize(.small)
+            Text(state.updateLabel).font(.caption2).foregroundStyle(.secondary)
+                .help(state.energyDescription)
         }
-        .padding(12)
-        .frame(width: 276, alignment: .topLeading)
-        .fixedSize(horizontal: false, vertical: true)
-        .transaction { transaction in
-            transaction.animation = nil
-            transaction.disablesAnimations = true
-        }
+        .padding(10)
+        .background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 8))
     }
 }

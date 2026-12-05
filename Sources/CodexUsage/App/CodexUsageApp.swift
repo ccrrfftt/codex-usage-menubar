@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Combine
 
 @main
 struct CodexUsageApp: App {
@@ -12,15 +13,25 @@ struct CodexUsageApp: App {
 
 @MainActor
 final class UsageApplicationDelegate: NSObject, NSApplicationDelegate {
-    private var store: UsageStore?
+    private var codexStore: UsageStore?
+    private var grokStore: UsageStore?
+    private var sharedSettings: AnyCancellable?
     private var statusController: StatusItemController?
     private var terminating = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
-        let store = UsageStore()
-        self.store = store
-        statusController = StatusItemController(store: store)
+        let codex = UsageStore()
+        let grok = UsageStore(connection: GrokConnection(), monitor: nil, preferences: nil, startImmediately: false)
+        codexStore = codex
+        grokStore = grok
+        // The two providers refresh independently but use the same macOS activity signals and locale.
+        sharedSettings = codex.$state.sink { [weak grok] state in
+            grok?.updateSystemState(state.energy)
+            grok?.setLanguage(state.language)
+        }
+        grok.refresh()
+        statusController = StatusItemController(codexStore: codex, grokStore: grok)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
             self?.statusController?.showPopover()
         }
@@ -32,15 +43,17 @@ final class UsageApplicationDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        store?.stop()
+        codexStore?.stop()
+        grokStore?.stop()
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if terminating { return .terminateLater }
-        guard let pending = store?.stop() else { return .terminateNow }
+        let pending = [codexStore?.stop(), grokStore?.stop()].compactMap { $0 }
+        guard !pending.isEmpty else { return .terminateNow }
         terminating = true
         Task {
-            await pending.value
+            for task in pending { await task.value }
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater

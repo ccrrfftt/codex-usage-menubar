@@ -22,6 +22,8 @@ enum AppLanguage: String, Sendable {
         case offlineStatus, pausedStatus, syncing, waitingForConnection, previousData, efficientUpdates
         case offlineHelp, pausedHelp, acHelp, batteryHelp, updating, notSynced, statusItemLabel
         case errorUnavailable, errorDisconnected, errorTimedOut, errorAccount, errorMalformed
+        case weeklyQuota, monthlyQuota, grokStatusItemLabel, combinedStatusItemLabel
+        case grokCLINotFound, grokQueryFailed, grokQuotaUnavailable
     }
 
     func text(_ key: Text) -> String {
@@ -55,8 +57,8 @@ enum AppLanguage: String, Sendable {
         case .efficientUpdates: pair = ("智能节能更新", "Automatic updates")
         case .offlineHelp: pair = ("离线时暂停查询，网络恢复后自动更新。", "Updates pause offline and resume when connected.")
         case .pausedHelp: pair = ("屏幕或系统休眠期间暂停查询。", "Updates pause while the screen or system is asleep.")
-        case .acHelp: pair = ("已接通电源：每 1 分钟自动更新。", "On AC power: updates every minute.")
-        case .batteryHelp: pair = ("使用电池：每 5 分钟自动更新。", "On battery: updates every 5 minutes.")
+        case .acHelp: pair = ("插电时每 1 分钟后台更新。打开面板时按需更新。", "On AC power: background updates every minute. Opening the panel refreshes on demand.")
+        case .batteryHelp: pair = ("使用电池时每 5 分钟后台更新。打开面板时按需更新。", "On battery: background updates every 5 minutes. Opening the panel refreshes on demand.")
         case .updating: pair = ("正在更新…", "Updating…")
         case .notSynced: pair = ("尚未同步", "Not synced yet")
         case .statusItemLabel: pair = ("Codex 剩余用量", "Codex remaining quota")
@@ -65,6 +67,13 @@ enum AppLanguage: String, Sendable {
         case .errorTimedOut: pair = ("用量查询超时，请检查网络。", "Usage request timed out. Check your connection.")
         case .errorAccount: pair = ("请确认 Codex 已登录 ChatGPT 账户。", "Check that Codex is signed in to your ChatGPT account.")
         case .errorMalformed: pair = ("暂时无法识别服务返回的用量数据。", "The usage response could not be read.")
+        case .weeklyQuota: pair = ("每周额度", "Weekly quota")
+        case .monthlyQuota: pair = ("每月额度", "Monthly quota")
+        case .grokStatusItemLabel: pair = ("Grok Build 剩余用量", "Grok Build remaining quota")
+        case .combinedStatusItemLabel: pair = ("Codex 和 Grok Build 用量", "Codex and Grok Build usage")
+        case .grokCLINotFound: pair = ("请安装支持用量查询的 Grok CLI。", "Install the Grok CLI with plan usage support.")
+        case .grokQueryFailed: pair = ("无法读取 Grok Build 用量。请确认网络正常且 Grok CLI 已登录。", "Grok Build usage could not be read. Check your connection and Grok CLI sign-in.")
+        case .grokQuotaUnavailable: pair = ("此账户暂未返回 Grok Build 额度。", "Grok Build quota is unavailable for this account.")
         }
         return self == .chinese ? pair.0 : pair.1
     }

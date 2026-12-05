@@ -234,6 +234,17 @@ struct RuntimeChecks {
         if !childExited { kill(stubbornPID, SIGKILL) } // Cleanup before reporting a failed assertion.
         check(stubbornCancelled && childExited && cleanupElapsed < 1.5,
               "a child ignoring SIGTERM is gone before cancellation completes")
+        let grokRuntime = try directory("grok-normal", mode: "normal")
+        let grokClient = GrokConnection(executable: executable, runtime: grokRuntime)
+        check(try await grokClient.read().main?.headline?.remaining == 75,
+              "Grok uses only the read-only quota command and its own socket")
+        let grokError = try directory("grok-error", mode: "error")
+        do {
+            _ = try await GrokConnection(executable: executable, runtime: grokError).read()
+            check(false, "Grok handles a failed CLI exit")
+        } catch QuotaError.grokQueryFailed {
+            check(true, "Grok handles a failed CLI exit")
+        }
         print(String(format: "Unresponsive child cleanup: %.3f seconds", cleanupElapsed))
         print(String(format: "Blocked read cancellation: %.3f seconds; file descriptors: %d -> %d", elapsed, descriptorsBefore, descriptorsAfter))
     }
@@ -247,10 +258,10 @@ struct RuntimeChecks {
         try await waitFor { await reader.requests == 1 }
         await reader.resolve(0, .success(try snapshot(used: 10)))
         try await waitFor { !store.state.isRefreshing }
-        check(scheduler.delay == 60, "store schedules the actual AC timer for sixty seconds")
+        check(scheduler.delay == 60, "store schedules the actual AC timer for one minute")
         var battery = EnergyState(); battery.onBattery = true
         store.updateSystemState(battery)
-        check(scheduler.delay == 300, "power change reschedules the actual timer for five minutes")
+        check(scheduler.delay == 300, "power change reschedules the actual timer for five minutes on battery")
         clock.value += 4
         store.refresh()
         check(scheduler.delay == 1, "rapid manual refresh keeps a short cooldown")
